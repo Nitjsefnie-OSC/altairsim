@@ -514,6 +514,45 @@ void test_mcp() {
         }
     }
 
+    SECTION("MCP: a reply has the id of the request, whatever number it is");
+    {
+        // A client can number its requests from a clock or at random, not only 1, 2, 3.
+        const std::vector<std::string> ids = {
+            "0", "7", "-7", "999999999999999", "1000000000000000", "1766893778123456",
+            "1766893778123457", "9007199254740993", "1234567890123456789", "18446744073709551615",
+            "0.5", "1766893778.123456",
+        };
+        std::string script;
+        for (const auto& id : ids)
+            script += R"({"jsonrpc":"2.0","id":)" + id + R"(,"method":"initialize","params":{}})" + "\n";
+        Machine            m;
+        std::istringstream in(script);
+        std::ostringstream out;
+        runMcp(m, in, out, "");
+
+        std::istringstream lines(out.str());
+        std::string        line;
+        for (const auto& id : ids) {
+            std::getline(lines, line);
+            CHECK(line.rfind(R"({"id":)" + id + ",", 0) == 0,
+                  ("the reply to request " + id + " has that id, not " + line.substr(0, 40)).c_str());
+        }
+
+        // `notifications/cancelled` finds its request by this text, so two ids must not share it.
+        Json        a, b;
+        std::string err;
+        CHECK(Json::parse(ids[5], a, err) && Json::parse(ids[6], b, err) && a.dump() != b.dump(),
+              "two ids next to each other stay two ids");
+
+        // Not an integer as JSON writes one: the number is kept, in a form that is JSON.
+        const struct { const char* json; const char* want; } cases[] = {
+            {"5.0", "5"}, {"1e3", "1000"}, {"1.5e300", "1.5e+300"}, {"0.1", "0.1"}, {"007", "7"},
+        };
+        for (const auto& c : cases)
+            CHECK(Json::parse(c.json, a, err) && a.dump() == c.want,
+                  (std::string(c.json) + " is written as " + c.want).c_str());
+    }
+
     SECTION("MCP: interactive tools drive a running guest (ALTMON)");
     {
         const BuiltinMachine* altmon = nullptr;
