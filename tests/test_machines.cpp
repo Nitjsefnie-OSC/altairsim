@@ -1661,6 +1661,19 @@ void test_toml_errors() {
     CHECK(refusedWith(hdr + "startup = [\n  \"LOAD \\nope\",\n  \"RUN\",\n]\n",
                       {"line 4: unknown escape `\\n`"}),
           "an unknown escape is refused at its own line, not at the line the list ends");
+    for (const char* bare : {"\"RUN FF00\"", "'RUN FF00'", "\"\"", "RUN", "\"[]\"", ""})
+        CHECK(refusedWith("[machine]\nbase = \"default\"\nstartup = " + std::string(bare) + "\n",
+                          {"line 3: `startup` is a list"}),
+              "a startup command outside [ ] is refused, not dropped");
+    CHECK(refusedWith("[machine]\nname = [\"x\"]\nstartup = [\"RUN\"]\n",
+                      {"line 2: only `startup` is a list, not 'name'"}),
+          "a list for another key is refused, not read as the text []");
+    CHECK(refusedWith("[machine]\nbase = \"default\"\n[[board]]\nid = \"dsk0\"\n"
+                      "  [[board.drive]]\n"
+                      "  unit  = 0\n"
+                      "  mount = [\n    \"a.dsk\",\n  ]\n",
+                      {"line 7: only `startup` is a list, not 'mount'"}),
+          "...and so is one in a board's table, at the line of its key");
 
     SECTION("every loader error carries the line of the key or the table at fault");
 
