@@ -179,15 +179,18 @@ struct Parser {
         }
 
         // Not a register or a symbol -- it must be hex, whole.
-        uint32_t v = 0;
+        uint64_t v = 0;
         for (char c : up) {
             int d;
             if (c >= '0' && c <= '9')      d = c - '0';
             else if (c >= 'A' && c <= 'F') d = 10 + (c - 'A');
             else return fail("not a register, symbol, or hex number: '" + word + "'");
-            v = v * 16 + (uint32_t)d;
+            if (v <= UINT32_MAX) v = v * 16 + (uint64_t)d;
         }
-        return mkNum(v);
+        // Cut to its low 32 bits, `A==100000041` would stop at 41. Refused in the words that
+        // the monitor's parseNum has for it.
+        if (v > UINT32_MAX) return fail("too large: '" + word + "'");
+        return mkNum((uint32_t)v);
     }
 };
 

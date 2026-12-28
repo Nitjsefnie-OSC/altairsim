@@ -76,6 +76,8 @@ video chip with 16 KB of its own RAM, and an AY-3-8910 sound chip.
   file that loaded before can be refused now.**
 - Under `--mcp`, a `mount` or a `disk_fault_add` with a very long drive number, as in
   `drive99999999999`, is an error. Before, it ended the simulator.
+- A number of more than 32 bits in the condition of a `BREAK` is an error. Before, the simulator cut it
+  to its low 32 bits, so `BREAK 100 IF A==100000041` stopped the machine when `A` was `41`.
 
 **Documents.**
 
