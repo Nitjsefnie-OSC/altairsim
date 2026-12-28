@@ -96,6 +96,18 @@ void test_expr() {
     CHECK(!parses(r, "A==0 garbage"), "trailing text is rejected");
     CHECK(!parses(r, ""), "and so is nothing at all");
 
+    SECTION("a number past 32 bits is refused, never cut to its low 32 bits");
+
+    CHECK(val(r, "FFFFFFFF") == 0xFFFFFFFFu, "the largest 32-bit number is a value");
+    CHECK(val(r, "00000000000000000041") == 0x41, "leading zeros do not count");
+    for (const std::string n : {"100000000", "100000041", "FFFFFFFFF", "10000000000000041"}) {
+        for (const std::string& src : {n, "A==" + n, n + "==A", "(HL & " + n + ")==0"}) {
+            std::string why;
+            CHECK(!Expr::parse(src, r.known(), why), (src + " is refused").c_str());
+            CHECK(why == "too large: '" + n + "'", (src + " names the number: " + why).c_str());
+        }
+    }
+
     // The stored text is normalized whitespace, for describe().
     std::string err;
     auto e = Expr::parse("  A==0  ", r.known(), err);
